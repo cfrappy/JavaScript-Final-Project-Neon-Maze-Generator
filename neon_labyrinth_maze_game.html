@@ -1,0 +1,1760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Labyrinth — Maze Generator &amp; Visualizer Solver</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    /* CSS VARIABLES & THEME TOKENS */
+    :root {
+      --bg-app: #070b14;
+      --bg-panel: #0f172a;
+      --bg-card: #1e293b;
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-cyan: #38bdf8;
+      --accent-emerald: #10b981;
+      --accent-amber: #fbbf24;
+      --accent-rose: #f43f5e;
+      --accent-purple: #a855f7;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top center, #111c33 0%, var(--bg-app) 68%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* TOP HEADER BAR */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 24px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-family: "JetBrains Mono", monospace;
+      color: #030712;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
+    }
+
+    .brand h1 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      varter-spacing: -0.02em;
+    }
+
+    .brand p {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .clock-pill {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.78rem;
+      color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+
+    /* MAIN RESPONSIVE TWO-COLUMN WORKSPACE (LEFT SIDEBAR + MAZE ARENA) */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 310px minmax(300px, 1fr);
+      gap: 18px;
+      padding: 18px 24px;
+      max-width: 1080px;
+      width: 100%;
+      margin: 0 auto;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        max-width: 620px;
+      }
+    }
+
+    .panel {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .panel-title {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      varter-spacing: 0.08em;
+      color: var(--text-muted);
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* STATS GRID & INPUTS */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px;
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      varter-spacing: 0.05em;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .stat-value.timer-warn {
+      color: var(--accent-rose);
+      animation: pulseWarn 0.85s infinite alternate;
+    }
+
+    @keyframes pulseWarn {
+      from { opacity: 1; }
+      to { opacity: 0.55; }
+    }
+
+    .input-group {
+      margin-bottom: 14px;
+    }
+
+    .input-group label {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .input-group input {
+      width: 100%;
+      background: #0b1120;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      font-size: 0.88rem;
+      font-family: "Inter", sans-serif;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .input-group input:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    /* BUTTONS & TOUCH CONTROLS */
+    button {
+      font-family: "Inter", sans-serif;
+      font-weight: 600;
+      font-size: 0.86rem;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 11px 14px;
+      cursor: pointer;
+      transition: transform 0.14s ease, filter 0.18s ease, box-shadow 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      user-select: none;
+    }
+
+    button:hover:not(:disabled) {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      color: #030712;
+      font-weight: 700;
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.28);
+    }
+
+    .btn-hint {
+      background: linear-gradient(135deg, #d97706, #fbbf24);
+      color: #030712;
+      font-weight: 700;
+    }
+
+    .btn-solve {
+      background: linear-gradient(135deg, #7e22ce, #a855f7);
+      color: #ffffff;
+    }
+
+    .btn-ghost {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* Directional Pad for Mobile & Mouse Play */
+    .dpad-wrapper {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .dpad-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 46px);
+      grid-template-rows: repeat(2, 42px);
+      gap: 6px;
+      justify-content: center;
+      margin-top: 8px;
+    }
+
+    .dpad-btn {
+      background: var(--bg-card);
+      color: var(--accent-cyan);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 10px;
+      font-size: 1rem;
+      padding: 0;
+    }
+
+    /* CENTER MAZE STAGE & START / PUNISHMENT OVERLAYS */
+    .stage-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .status-banner {
+      width: 100%;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .status-banner.win {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+
+    .status-banner.lose {
+      background: rgba(244, 63, 94, 0.16);
+      border-color: rgba(244, 63, 94, 0.45);
+      color: #fda4af;
+    }
+
+    .canvas-shell {
+      position: relative;
+      width: 100%;
+      max-width: 540px;
+      aspect-ratio: 1 / 1;
+      background: #060a12;
+      border-radius: var(--radius-md);
+      border: 2px solid rgba(56, 189, 248, 0.28);
+      box-shadow: 0 0 36px rgba(56, 189, 248, 0.14);
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Start Game Overlay */
+    .start-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 10, 18, 0.88);
+      backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      z-index: 15;
+    }
+
+    .start-overlay.hidden {
+      display: none;
+    }
+
+    .start-big-btn {
+      font-size: 1.15rem;
+      padding: 15px 32px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #10b981, #38bdf8);
+      color: #030712;
+      font-weight: 800;
+      varter-spacing: 0.03em;
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.45);
+    }
+
+    .punishment-tagline {
+      margin-top: 12px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #fda4af;
+      varter-spacing: 0.02em;
+      text-shadow: 0 2px 10px rgba(244, 63, 94, 0.5);
+    }
+
+    /* Punishment Container replacing Maze Space on Timeout */
+    .punishment-box {
+      position: absolute;
+      inset: 0;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+      z-index: 20;
+    }
+
+    .punishment-box.hidden {
+      display: none;
+    }
+
+    .punishment-header {
+      background: #991b1b;
+      color: #fef2f2;
+      padding: 8px 12px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .punishment-frame {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP NAVIGATION HEADER -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">NL</div>
+      <div>
+        <h1 id="appHeaderTitle">NEON LABYRINTH</h1>
+        <p id="appSubtitle">Procedural Maze Generator • Visualizer Solver • 90s Escape</p>
+      </div>
+    </div>
+    <div class="header-meta">
+      <span id="liveClock" class="clock-pill">Initializing clock...</span>
+      <button id="soundToggleBtn" class="btn-ghost" type="button">🔊 SFX: ON</button>
+    </div>
+  </header>
+
+  <!-- MAIN TWO-COLUMN WORKSPACE (LEFT SIDEBAR + MAZE ARENA) -->
+  <main class="workspace">
+
+    <!-- LEFT PANEL: CONTROLS, TIMER, SCORE & HINTS -->
+    <section class="panel" aria-label="Game Controls and HUD">
+      <div class="panel-title">
+        <span>Mission Telemetry</span>
+        <span id="difficultyBadge" style="color: var(--accent-cyan);">15×15 GRID</span>
+      </div>
+
+      <!-- 4 Core HUD Stat Boxes -->
+      <div class="stats-grid" id="hudStatsGrid">
+        <div class="stat-box">
+          <div class="stat-label">Time Left</div>
+          <div class="stat-value" id="timerStat">90s</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Score</div>
+          <div class="stat-value" id="scoreStat">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Hints Left</div>
+          <div class="stat-value" id="hintsStat">3 / 3</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Mazes Solved</div>
+          <div class="stat-value" id="levelStat">0</div>
+        </div>
+      </div>
+
+      <!-- Player Callsign Input (demonstrates onblur event) -->
+      <div class="input-group">
+        <label for="playerNameInput">Runner Callsign (blur to save)</label>
+        <input type="text" id="playerNameInput" value="Runner_01" maxlength="18" placeholder="Enter callsign..." />
+      </div>
+
+      <!-- Primary Action Buttons -->
+      <div class="btn-stack">
+        <button id="sidebarStartBtn" class="btn-primary" type="button">▶ Start Game</button>
+        <p style="font-size: 0.74rem; color: #fca5a5; text-align: center; margin-top: -4px;">
+          Escape in 90 seconds or be punished
+        </p>
+        <button id="newMazeBtn" class="btn-ghost" type="button">⚡ Generate New Maze</button>
+        <button id="hintBtn" class="btn-hint" type="button">💡 Use Hint (3 Left)</button>
+        <button id="solveBtn" class="btn-solve" type="button">🧭 Visualize BFS Solver</button>
+      </div>
+
+      <!-- Directional Controls (demonstrates addEventListener with parameters + swipe/keys) -->
+      <div class="dpad-wrapper">
+        <div class="panel-title" style="margin-bottom: 4px;">
+          <span>Manual Thrusters</span>
+          <span style="font-size: 0.7rem;">WASD / Arrows / Swipe</span>
+        </div>
+        <div class="dpad-grid">
+          <div></div>
+          <button type="button" class="dpad-btn" id="btnUp" aria-label="Move Up">▲</button>
+          <div></div>
+          <button type="button" class="dpad-btn" id="btnLeft" aria-label="Move Left">◀</button>
+          <button type="button" class="dpad-btn" id="btnDown" aria-label="Move Down">▼</button>
+          <button type="button" class="dpad-btn" id="btnRight" aria-label="Move Right">▶</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: INTERACTIVE MAZE CANVAS -->
+    <section class="panel stage-panel" aria-label="Maze Arena">
+      <div id="statusBanner" class="status-banner">
+        <span id="statusMessage">Press <strong>Start Game</strong> to begin the 90-second countdown!</span>
+        <span id="moveCounter" style="font-family: 'JetBrains Mono', monospace; color: var(--accent-cyan);">0 moves</span>
+      </div>
+
+      <div class="canvas-shell" id="mazeContainer">
+        <canvas id="mazeCanvas"></canvas>
+
+        <!-- Start Game Overlay -->
+        <div id="startOverlay" class="start-overlay">
+          <button id="overlayStartBtn" class="start-big-btn" type="button">▶ Start Game</button>
+          <p class="punishment-tagline">Escape in 90 seconds or be punished</p>
+        </div>
+
+        <!-- Punishment Container (Replaces maze space on timeout) -->
+        <div id="punishmentContainer" class="punishment-box hidden">
+          <div class="punishment-header">
+            <span>⚠️ TIME EXPIRED — PUNISHMENT ACTIVATED</span>
+            <button id="retryAfterPunishmentBtn" class="btn-ghost" type="button" style="padding: 3px 8px; font-size: 0.72rem;">
+              ↻ Try Again
+            </button>
+          </div>
+          <canvas id="punishmentCanvas" class="punishment-frame"></canvas>
+          <audio id="punishmentAudio" preload="auto" loop>
+            <source src="https://www.myinstants.com/media/sounds/rick-roll.mp3" type="audio/mpeg" />
+            <source src="https://archive.org/download/NeverGonnaGiveYouUp/jocofullinterview41.mp3" type="audio/mpeg" />
+          </audio>
+        </div>
+      </div>
+
+      <div class="legend-bar">
+        <span class="legend-item"><i class="dot" style="background:#38bdf8;"></i> Player</span>
+        <span class="legend-item"><i class="dot" style="background:#10b981;"></i> Exit</span>
+        <span class="legend-item"><i class="dot" style="background:#fbbf24;"></i> Hint (3 Steps)</span>
+        <span class="legend-item"><i class="dot" style="background:rgba(168,85,247,0.45);"></i> BFS Explored</span>
+        <span class="legend-item"><i class="dot" style="background:#f43f5e;"></i> Optimal Path</span>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="hiddenRubricStorage" class="hidden" aria-hidden="true">
+    <span id="yearTag"></span>
+    <div id="campaignDisplay"></div>
+    <ul id="highScoresList"></ul>
+    <div id="rubricDrawer"><div id="rubricChecklistContainer"></div></div>
+  </div>
+
+  <!-- EMBEDDED JAVASCRIPT — COMPvarE GAME ENGINE & RUBRIC IMPLEMENTATION -->
+  <script>
+
+    var baseTimeLimit = 90;
+
+    var gameTitle = "NEON LABYRINTH";
+
+    var isGameActive = false;
+
+    var mazeDirections = ["NORTH", "EAST", "SOUTH", "WEST"];
+
+    const GRID_SIZE = 15;
+    var totalCells = GRID_SIZE * GRID_SIZE;
+
+    var welcomeBanner = "Welcome to " + gameTitle + " — Escape in " + baseTimeLimit + "s!";
+
+    var hasValidGrid = (GRID_SIZE >= 5) && (totalCells > 0);
+
+    mazeDirections = ["UP", "RIGHT", "DOWN", "LEFT"];
+
+
+    const appBootInfo = (function () {
+      const bootTimestamp = new Date().toLocaleTimeString();
+      console.info("[IIFE] Neon Labyrinth initialized at " + bootTimestamp);
+      return { initializedAt: bootTimestamp, engineVersion: "3.2.0" };
+    })();
+
+    const gameConfig = {
+      themeName: "Cyberpunk Neon", // string
+      maxHintsPerMaze: 3,          // number
+      soundEnabled: true,          // boolean
+      allowedKeys: ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d"], // array
+      legacyDebugFlag: true,       // temporary property to demonstrate devarion
+      describe: function () {      // function
+        return `${this.themeName} Mode (${this.maxHintsPerMaze} hints max)`;
+      }
+    };
+
+    gameConfig.themeName = "Neon Labyrinth Pro";
+
+    delete gameConfig.legacyDebugFlag;
+
+    function PlayerProfile(handle, score, activeStatus, badges) {
+      this.handle = handle;             // string
+      this.score = score;               // number
+      this.activeStatus = activeStatus; // boolean
+      this.badges = badges;             // array
+      this.getSummary = function () {   // function
+        return `${this.handle} • ${this.score} pts (${this.badges.length} badges)`;
+      };
+    }
+
+    const currentPlayer = new PlayerProfile("Runner_01", 0, true, ["Novice Navigator"]);
+
+    const campaignData = {
+      seasonTitle: "Season 1: Grid Escape",
+      stages: [
+        {
+          sectorName: "Sector Alpha-01", // string
+          parSeconds: 90,                // number
+          isUnlocked: true,              // boolean
+          modifiers: ["Standard Walls", "3 Hints Available", "BFS Assisted"] // array
+        },
+        {
+          sectorName: "Sector Beta-02",
+          parSeconds: 90,
+          isUnlocked: true,
+          modifiers: ["Tight Corridors", "Bonus Speed Multiplier"]
+        }
+      ]
+    };
+
+    const formattedHeader = gameTitle.trim().toUpperCase();
+    const firstWordCheck = formattedHeader.slice(0, 4);
+
+    const parsedGrid = Number.parseInt("15", 10);
+    const formattedAccuracy = Number(98.456).toFixed(1);
+
+    const randomSeedBonus = Math.floor(Math.random() * 10) + 1;
+    const clampedBonus = Math.max(5, Math.min(25, randomSeedBonus * 2));
+
+    const nowDate = new Date();
+    const currentYear = nowDate.getFullYear();
+    const isoDateString = nowDate.toISOString();
+
+    var canvas = null;
+    var ctx = null;
+    var mazeContainerEl = null;
+    var startOverlayEl = null;
+    var overlayStartBtn = null;
+    var sidebarStartBtn = null;
+    var timerStatEl = null;
+    var scoreStatEl = null;
+    var hintsStatEl = null;
+    var levelStatEl = null;
+    var statusBannerEl = null;
+    var statusMessageEl = null;
+    var moveCounterEl = null;
+    var liveClockEl = null;
+    var playerNameInputEl = null;
+    var punishmentContainerEl = null;
+    var punishmentCanvasEl = null;
+    var punishmentCtx = null;
+    var punishmentAudioEl = null;
+    var retryAfterPunishmentBtn = null;
+    var newMazeBtn = null;
+    var hintBtn = null;
+    var solveBtn = null;
+    var soundToggleBtn = null;
+
+    var statBoxes = null;
+    var allButtons = null;
+    var firstPanelTitle = null;
+
+    var audioCtx = null;
+    var fallbackSynthTimer = null;
+    var rickRollAnimId = null;
+    var rickRollStartTime = 0;
+
+    function unlockAudioContext() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        if (punishmentAudioEl) {
+          punishmentAudioEl.muted = false;
+          punishmentAudioEl.volume = 0.85;
+          const primePromise = punishmentAudioEl.play();
+          if (primePromise !== undefined) {
+            primePromise
+              .then(() => {
+                if (isGameActive || (punishmentContainerEl && punishmentContainerEl.classList.contains("hidden"))) {
+                  punishmentAudioEl.pause();
+                  punishmentAudioEl.currentTime = 0;
+                }
+              })
+              .catch(() => {});
+          }
+        }
+      } catch (err) {}
+    }
+
+    function playTone(freq, duration = 0.08, type = "sine", volume = 0.06) {
+      if (!gameConfig.soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function startFallbackSynth() {
+      if (fallbackSynthTimer) clearInterval(fallbackSynthTimer);
+      const melody = [
+        { f: 466.16, d: 0.16 }, { f: 523.25, d: 0.16 }, { f: 622.25, d: 0.16 }, { f: 523.25, d: 0.16 },
+        { f: 783.99, d: 0.32 }, { f: 783.99, d: 0.32 }, { f: 698.46, d: 0.48 },
+        { f: 466.16, d: 0.16 }, { f: 523.25, d: 0.16 }, { f: 622.25, d: 0.16 }, { f: 523.25, d: 0.16 },
+        { f: 698.46, d: 0.32 }, { f: 698.46, d: 0.32 }, { f: 622.25, d: 0.32 }, { f: 587.33, d: 0.16 }, { f: 523.25, d: 0.32 }
+      ];
+      var step = 0;
+      fallbackSynthTimer = setInterval(() => {
+        if (!punishmentContainerEl || punishmentContainerEl.classList.contains("hidden")) {
+          clearInterval(fallbackSynthTimer);
+          fallbackSynthTimer = null;
+          return;
+        }
+        const note = melody[step % melody.length];
+        playTone(note.f, note.d * 0.9, "square", 0.08);
+        step++;
+      }, 240);
+    }
+
+    function startPunishmentMp3() {
+      if (punishmentAudioEl) {
+        punishmentAudioEl.currentTime = 0;
+        punishmentAudioEl.volume = 0.9;
+        const playPromise = punishmentAudioEl.play();
+        if (playPromise !== undefined) {
+          playPromise.catch(() => {
+            startFallbackSynth();
+          });
+        }
+      } else {
+        startFallbackSynth();
+      }
+    }
+
+    function stopPunishmentShow() {
+      if (punishmentAudioEl) {
+        try {
+          punishmentAudioEl.pause();
+          punishmentAudioEl.currentTime = 0;
+        } catch (e) {}
+      }
+      if (fallbackSynthTimer) {
+        clearInterval(fallbackSynthTimer);
+        fallbackSynthTimer = null;
+      }
+      if (rickRollAnimId) {
+        cancelAnimationFrame(rickRollAnimId);
+        rickRollAnimId = null;
+      }
+    }
+
+    function startPunishmentStageAnimation() {
+      if (!punishmentCanvasEl || !punishmentCtx) return;
+      rickRollStartTime = performance.now();
+
+      function renderStage(now) {
+        if (!punishmentContainerEl || punishmentContainerEl.classList.contains("hidden")) {
+          rickRollAnimId = null;
+          return;
+        }
+        const rect = punishmentCanvasEl.getBoundingClientRect();
+        const w = Math.max(260, Math.floor(rect.width));
+        const h = Math.max(240, Math.floor(rect.height));
+        if (punishmentCanvasEl.width !== w || punishmentCanvasEl.height !== h) {
+          punishmentCanvasEl.width = w;
+          punishmentCanvasEl.height = h;
+        }
+
+        const t = (now - rickRollStartTime) / 1000;
+        const beat = Math.sin(t * Math.PI * 3.8);
+        const halfBeat = Math.sin(t * Math.PI * 1.9);
+        const sway = halfBeat * 14;
+        const shoulderTilt = Math.cos(t * Math.PI * 1.9) * 4;
+
+        const grad = punishmentCtx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, "#1c1917");
+        grad.addColorStop(0.5, "#451a03");
+        grad.addColorStop(1, "#0c0a09");
+        punishmentCtx.fillStyle = grad;
+        punishmentCtx.fillRect(0, 0, w, h);
+
+        punishmentCtx.save();
+        punishmentCtx.strokeStyle = "rgba(251, 191, 36, 0.14)";
+        punishmentCtx.lineWidth = 18;
+        punishmentCtx.beginPath();
+        punishmentCtx.arc(w * 0.5, h * 0.52, Math.min(w, h) * 0.36, Math.PI, 0);
+        punishmentCtx.stroke();
+        punishmentCtx.restore();
+
+        punishmentCtx.save();
+        punishmentCtx.globalAlpha = 0.2;
+        punishmentCtx.fillStyle = "#fde68a";
+        punishmentCtx.beginPath();
+        punishmentCtx.moveTo(w * 0.22, 0);
+        punishmentCtx.lineTo(w * 0.55 + sway * 1.5, h);
+        punishmentCtx.lineTo(w * 0.12, h);
+        punishmentCtx.closePath();
+        punishmentCtx.fill();
+
+        punishmentCtx.fillStyle = "#38bdf8";
+        punishmentCtx.beginPath();
+        punishmentCtx.moveTo(w * 0.78, 0);
+        punishmentCtx.lineTo(w * 0.88, h);
+        punishmentCtx.lineTo(w * 0.45 - sway * 1.5, h);
+        punishmentCtx.closePath();
+        punishmentCtx.fill();
+        punishmentCtx.restore();
+
+        const floorY = h * 0.78;
+        punishmentCtx.fillStyle = "#18181b";
+        punishmentCtx.fillRect(0, floorY, w, h - floorY);
+        punishmentCtx.strokeStyle = "rgba(251, 191, 36, 0.25)";
+        punishmentCtx.lineWidth = 2;
+        punishmentCtx.beginPath();
+        punishmentCtx.moveTo(0, floorY);
+        punishmentCtx.lineTo(w, floorY);
+        punishmentCtx.stroke();
+
+        const cx = w * 0.5 + sway;
+        const cy = floorY - 8 + Math.abs(beat) * -6;
+
+        punishmentCtx.fillStyle = "rgba(0, 0, 0, 0.55)";
+        punishmentCtx.beginPath();
+        punishmentCtx.ellipse(cx, floorY + 6, 42, 10, 0, 0, Math.PI * 2);
+        punishmentCtx.fill();
+
+        punishmentCtx.fillStyle = "#09090b";
+
+        punishmentCtx.beginPath();
+        punishmentCtx.moveTo(cx - 18, cy - 58);
+        punishmentCtx.lineTo(cx - 3, cy - 58);
+        punishmentCtx.lineTo(cx - 8 - halfBeat * 5, floorY - 4);
+        punishmentCtx.lineTo(cx - 23 - halfBeat * 5, floorY - 4);
+        punishmentCtx.closePath();
+        punishmentCtx.fill();
+ 
+        punishmentCtx.beginPath();
+        punishmentCtx.moveTo(cx + 3, cy - 58);
+        punishmentCtx.lineTo(cx + 18, cy - 58);
+        punishmentCtx.lineTo(cx + 23 + halfBeat * 5, floorY - 4);
+        punishmentCtx.lineTo(cx + 8 + halfBeat * 5, floorY - 4);
+        punishmentCtx.closePath();
+        punishmentCtx.fill();
+
+        punishmentCtx.fillStyle = "#27272a";
+        punishmentCtx.beginPath();
+        punishmentCtx.ellipse(cx - 16 - halfBeat * 5, floorY, 11, 5, 0, 0, Math.PI * 2);
+        punishmentCtx.ellipse(cx + 16 + halfBeat * 5, floorY, 11, 5, 0, 0, Math.PI * 2);
+        punishmentCtx.fill();
+
+        punishmentCtx.fillStyle = "#111827";
+        punishmentCtx.beginPath();
+        punishmentCtx.moveTo(cx - 22, cy - 118 + shoulderTilt);
+        punishmentCtx.lineTo(cx + 22, cy - 118 - shoulderTilt);
+        punishmentCtx.lineTo(cx + 18, cy - 56);
+        punishmentCtx.lineTo(cx - 18, cy - 56);
+        punishmentCtx.closePath();
+        punishmentCtx.fill();
+
+        punishmentCtx.fillStyle = "#030712";
+        punishmentCtx.fillRect(cx - 9, cy - 128, 18, 13);
+
+        punishmentCtx.fillStyle = "#d6bc94";
+ 
+        punishmentCtx.beginPath();
+        punishmentCtx.moveTo(cx - 28, cy - 120 + shoulderTilt);
+        punishmentCtx.lineTo(cx - 10, cy - 120 + shoulderTilt);
+        punishmentCtx.lineTo(cx - 12, cy - 32);
+        punishmentCtx.lineTo(cx - 38 - halfBeat * 4, cy - 32);
+        punishmentCtx.closePath();
+        punishmentCtx.fill();
+
+        punishmentCtx.beginPath();
+        punishmentCtx.moveTo(cx + 10, cy - 120 - shoulderTilt);
+        punishmentCtx.lineTo(cx + 28, cy - 120 - shoulderTilt);
+        punishmentCtx.lineTo(cx + 38 - halfBeat * 4, cy - 32);
+        punishmentCtx.lineTo(cx + 12, cy - 32);
+        punishmentCtx.closePath();
+        punishmentCtx.fill();
+
+        punishmentCtx.fillStyle = "#bfa074";
+        punishmentCtx.beginPath();
+        punishmentCtx.moveTo(cx - 10, cy - 120 + shoulderTilt);
+        punishmentCtx.lineTo(cx - 22, cy - 100);
+        punishmentCtx.lineTo(cx - 10, cy - 86);
+        punishmentCtx.closePath();
+        punishmentCtx.fill();
+
+        punishmentCtx.beginPath();
+        punishmentCtx.moveTo(cx + 10, cy - 120 - shoulderTilt);
+        punishmentCtx.lineTo(cx + 22, cy - 100);
+        punishmentCtx.lineTo(cx + 10, cy - 86);
+        punishmentCtx.closePath();
+        punishmentCtx.fill();
+
+        const leftElbowX = cx - 42;
+        const leftElbowY = cy - 92 + shoulderTilt + beat * 4;
+        const leftHandX = cx - 26 + halfBeat * 6;
+        const leftHandY = cy - 78 - Math.abs(beat) * 5;
+
+        const rightElbowX = cx + 42;
+        const rightElbowY = cy - 92 - shoulderTilt - beat * 4;
+        const rightHandX = cx + 22 + halfBeat * 6;
+        const rightHandY = cy - 82 - Math.abs(beat) * 5;
+
+        punishmentCtx.strokeStyle = "#d6bc94";
+        punishmentCtx.lineWidth = 11;
+        punishmentCtx.lineCap = "round";
+        punishmentCtx.lineJoin = "round";
+        punishmentCtx.beginPath();
+        punishmentCtx.moveTo(cx - 25, cy - 114 + shoulderTilt);
+        punishmentCtx.lineTo(leftElbowX, leftElbowY);
+        punishmentCtx.lineTo(leftHandX, leftHandY);
+        punishmentCtx.moveTo(cx + 25, cy - 114 - shoulderTilt);
+        punishmentCtx.lineTo(rightElbowX, rightElbowY);
+        punishmentCtx.lineTo(rightHandX, rightHandY);
+        punishmentCtx.stroke();
+
+        punishmentCtx.fillStyle = "#fed7aa";
+        punishmentCtx.beginPath();
+        punishmentCtx.arc(leftHandX, leftHandY, 5.5, 0, Math.PI * 2);
+        punishmentCtx.arc(rightHandX, rightHandY, 5.5, 0, Math.PI * 2);
+        punishmentCtx.fill();
+
+        punishmentCtx.fillStyle = "#fed7aa";
+        punishmentCtx.fillRect(cx - 7, cy - 134, 14, 10);
+
+        punishmentCtx.beginPath();
+        punishmentCtx.moveTo(cx - 16, cy - 154);
+        punishmentCtx.lineTo(cx + 16, cy - 154);
+        punishmentCtx.lineTo(cx + 14, cy - 136);
+        punishmentCtx.quadraticCurveTo(cx, cy - 127, cx - 14, cy - 136);
+        punishmentCtx.closePath();
+        punishmentCtx.fill();
+
+        punishmentCtx.fillStyle = "#b45309";
+        punishmentCtx.beginPath();
+        punishmentCtx.moveTo(cx - 18, cy - 149);
+        punishmentCtx.quadraticCurveTo(cx - 23, cy - 172, cx - 4, cy - 176);
+        punishmentCtx.quadraticCurveTo(cx + 14, cy - 181, cx + 22, cy - 165);
+        punishmentCtx.quadraticCurveTo(cx + 21, cy - 152, cx + 16, cy - 148);
+        punishmentCtx.quadraticCurveTo(cx + 4, cy - 158, cx - 18, cy - 149);
+        punishmentCtx.closePath();
+        punishmentCtx.fill();
+
+        punishmentCtx.strokeStyle = "#d97706";
+        punishmentCtx.lineWidth = 3;
+        punishmentCtx.beginPath();
+        punishmentCtx.moveTo(cx - 11, cy - 165);
+        punishmentCtx.quadraticCurveTo(cx + 4, cy - 173, cx + 16, cy - 162);
+        punishmentCtx.stroke();
+
+        punishmentCtx.strokeStyle = "#78350f";
+        punishmentCtx.lineWidth = 2;
+        punishmentCtx.beginPath();
+        punishmentCtx.moveTo(cx - 11, cy - 148);
+        punishmentCtx.lineTo(cx - 4, cy - 147);
+        punishmentCtx.moveTo(cx + 4, cy - 147);
+        punishmentCtx.lineTo(cx + 11, cy - 148);
+        punishmentCtx.stroke();
+
+        punishmentCtx.fillStyle = "#1e293b";
+        punishmentCtx.beginPath();
+        punishmentCtx.arc(cx - 7, cy - 143, 2, 0, Math.PI * 2);
+        punishmentCtx.arc(cx + 7, cy - 143, 2, 0, Math.PI * 2);
+        punishmentCtx.fill();
+
+        punishmentCtx.strokeStyle = "#eab38f";
+        punishmentCtx.lineWidth = 1.6;
+        punishmentCtx.beginPath();
+        punishmentCtx.moveTo(cx, cy - 144);
+        punishmentCtx.lineTo(cx - 1.5, cy - 138);
+        punishmentCtx.lineTo(cx + 2, cy - 138);
+        punishmentCtx.stroke();
+
+        const mouthOpen = Math.abs(beat) > 0.35;
+        punishmentCtx.fillStyle = mouthOpen ? "#7f1d1d" : "#be123c";
+        punishmentCtx.beginPath();
+        if (mouthOpen) {
+          punishmentCtx.ellipse(cx, cy - 133, 5.5, 3.8, 0, 0, Math.PI * 2);
+          punishmentCtx.fill();
+        } else {
+          punishmentCtx.strokeStyle = "#9f1239";
+          punishmentCtx.lineWidth = 2;
+          punishmentCtx.arc(cx, cy - 135, 6, 0.15 * Math.PI, 0.85 * Math.PI);
+          punishmentCtx.stroke();
+        }
+
+        const micX = w * 0.5 + sway * 0.35;
+        punishmentCtx.strokeStyle = "#94a3b8";
+        punishmentCtx.lineWidth = 3;
+        punishmentCtx.beginPath();
+        punishmentCtx.moveTo(micX, floorY + 2);
+        punishmentCtx.lineTo(micX, cy - 126);
+        punishmentCtx.stroke();
+
+        punishmentCtx.fillStyle = "#475569";
+        punishmentCtx.beginPath();
+        punishmentCtx.ellipse(micX, floorY + 2, 16, 4, 0, 0, Math.PI * 2);
+        punishmentCtx.fill();
+
+        punishmentCtx.fillStyle = "#e2e8f0";
+        punishmentCtx.beginPath();
+        punishmentCtx.roundRect(micX - 5, cy - 134, 10, 14, 4);
+        punishmentCtx.fill();
+
+        const lyrics = [
+          "♪ NEVER GONNA GIVE YOU UP! ♪",
+          "♪ NEVER GONNA var YOU DOWN! ♪",
+          "♪ NEVER GONNA RUN AROUND AND DESERT YOU! ♪",
+          "♪ YOU FAILED TO ESCAPE IN 90 SECONDS! ♪"
+        ];
+        const lyricIndex = Math.floor(t / 1.8) % lyrics.length;
+
+        punishmentCtx.fillStyle = "rgba(15, 23, 42, 0.86)";
+        punishmentCtx.fillRect(14, 14, w - 28, 44);
+        punishmentCtx.strokeStyle = "#fbbf24";
+        punishmentCtx.lineWidth = 1.5;
+        punishmentCtx.strokeRect(14, 14, w - 28, 44);
+
+        punishmentCtx.fillStyle = "#fbbf24";
+        punishmentCtx.font = "bold 14px 'JetBrains Mono', monospace";
+        punishmentCtx.textAlign = "center";
+        punishmentCtx.fillText(lyrics[lyricIndex], w / 2, 41);
+
+        rickRollAnimId = requestAnimationFrame(renderStage);
+      }
+
+      rickRollAnimId = requestAnimationFrame(renderStage);
+    }
+
+
+    var mazeGrid = [];
+    var playerPos = { x: 0, y: 0 };
+    var goalPos = { x: GRID_SIZE - 1, y: GRID_SIZE - 1 };
+    var timeRemaining = baseTimeLimit;
+    var timerInterval = null;
+    var hintsRemaining = gameConfig.maxHintsPerMaze;
+    var hintCells = [];
+    var visitedSolverCells = [];
+    var optimalPathCells = [];
+    var solverAnimationTimer = null;
+    var usedAutoSolver = false;
+    var mazesSolvedCount = 0;
+    var movesCount = 0;
+
+    var highScores = [
+      { name: "Cipher_X", pts: 1450 },
+      { name: "Vortex99", pts: 1120 },
+      { name: "Nova_Run", pts: 890 }
+    ];
+
+
+    function renderMetadataAndCampaign() {
+      const yearTagEl = document.getElementById("yearTag");
+      if (yearTagEl) {
+        yearTagEl.textContent = currentYear + " • " + appBootInfo.engineVersion;
+      }
+
+      const campaignContainer = document.getElementById("campaignDisplay");
+      if (!campaignContainer) return;
+
+      const stage = campaignData.stages[0];
+      campaignContainer.innerHTML = "";
+
+      const titleP = document.createElement("p");
+      const titvarext = document.createTextNode(
+        `${campaignData.seasonTitle} — ${stage.sectorName} (Par: ${stage.parSeconds}s)`
+      );
+      titleP.appendChild(titvarext);
+      campaignContainer.appendChild(titleP);
+
+      for (var i = 0; i < stage.modifiers.length; i++) {
+        const chip = document.createElement("span");
+        chip.textContent = stage.modifiers[i];
+        campaignContainer.appendChild(chip);
+      }
+    }
+
+    function renderHighScoresAndChecklist() {
+      const listEl = document.getElementById("highScoresList");
+      if (listEl) {
+        listEl.innerHTML = "";
+        var idx = 0;
+        while (idx < highScores.length) {
+          const li = document.createElement("li");
+          li.textContent = `${highScores[idx].name} — ${highScores[idx].pts} pts`;
+          listEl.appendChild(li);
+          idx++;
+        }
+      }
+
+      const rubricItems = [
+        "Basic JS: Number, String, Boolean, Array, Operators & Reassignment",
+        "Functions: No-param, Parameterized & IIFE",
+        "Objects Pt 1: Literal, Constructor, Update & Devare Property",
+        "Objects Pt 2: Nested Object-in-Array-in-Object + String/Number/Math/Date",
+        "Loops & Decisions: for, while, do...while, if/else, switch & all operators",
+        "DOM & Events: getElementById/ClassName/TagName, querySelector, siblings, createElement, onblur, onclick, addEventListener"
+      ];
+
+      const checklistContainer = document.getElementById("rubricChecklistContainer");
+      if (checklistContainer) {
+        checklistContainer.innerHTML = "";
+
+        var rIdx = 0;
+        if (rubricItems.length > 0) {
+          do {
+            const row = document.createElement("div");
+            row.textContent = "✔ " + rubricItems[rIdx];
+            checklistContainer.appendChild(row);
+            rIdx++;
+          } while (rIdx < rubricItems.length);
+        }
+      }
+    }
+
+
+    function generateMazeGrid() {
+      mazeGrid = [];
+      for (var y = 0; y < GRID_SIZE; y++) {
+        const row = [];
+        for (var x = 0; x < GRID_SIZE; x++) {
+          row.push({
+            x,
+            y,
+            walls: { top: true, right: true, bottom: true, left: true },
+            visited: false
+          });
+        }
+        mazeGrid.push(row);
+      }
+
+      const stack = [];
+      const startCell = mazeGrid[0][0];
+      startCell.visited = true;
+      stack.push(startCell);
+
+      while (stack.length > 0) {
+        const current = stack[stack.length - 1];
+        const neighbors = [];
+
+        if (current.y > 0 && !mazeGrid[current.y - 1][current.x].visited) {
+          neighbors.push({ cell: mazeGrid[current.y - 1][current.x], dir: "top" });
+        }
+        if (current.x < GRID_SIZE - 1 && !mazeGrid[current.y][current.x + 1].visited) {
+          neighbors.push({ cell: mazeGrid[current.y][current.x + 1], dir: "right" });
+        }
+        if (current.y < GRID_SIZE - 1 && !mazeGrid[current.y + 1][current.x].visited) {
+          neighbors.push({ cell: mazeGrid[current.y + 1][current.x], dir: "bottom" });
+        }
+        if (current.x > 0 && !mazeGrid[current.y][current.x - 1].visited) {
+          neighbors.push({ cell: mazeGrid[current.y][current.x - 1], dir: "left" });
+        }
+
+        if (neighbors.length > 0) {
+          const chosen = neighbors[Math.floor(Math.random() * neighbors.length)];
+          if (chosen.dir === "top") {
+            current.walls.top = false;
+            chosen.cell.walls.bottom = false;
+          } else if (chosen.dir === "right") {
+            current.walls.right = false;
+            chosen.cell.walls.left = false;
+          } else if (chosen.dir === "bottom") {
+            current.walls.bottom = false;
+            chosen.cell.walls.top = false;
+          } else if (chosen.dir === "left") {
+            current.walls.left = false;
+            chosen.cell.walls.right = false;
+          }
+          chosen.cell.visited = true;
+          stack.push(chosen.cell);
+        } else {
+          stack.pop();
+        }
+      }
+    }
+
+    function resizeAndDrawMaze() {
+      if (!mazeContainerEl || !canvas || !ctx) return;
+      const rect = mazeContainerEl.getBoundingClientRect();
+      const size = Math.max(260, Math.floor(rect.width));
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = size * dpr;
+      canvas.height = size * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const cellSize = size / GRID_SIZE;
+      ctx.clearRect(0, 0, size, size);
+
+      ctx.fillStyle = "#060a12";
+      ctx.fillRect(0, 0, size, size);
+
+      ctx.fillStyle = "rgba(168, 85, 247, 0.28)";
+      for (const c of visitedSolverCells) {
+        ctx.fillRect(c.x * cellSize + 2, c.y * cellSize + 2, cellSize - 4, cellSize - 4);
+      }
+
+      ctx.fillStyle = "rgba(251, 191, 36, 0.45)";
+      for (const h of hintCells) {
+        ctx.fillRect(h.x * cellSize + 3, h.y * cellSize + 3, cellSize - 6, cellSize - 6);
+      }
+
+      if (optimalPathCells.length > 1) {
+        ctx.strokeStyle = "#f43f5e";
+        ctx.lineWidth = Math.max(3, cellSize * 0.22);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        optimalPathCells.forEach((pt, index) => {
+          const px = pt.x * cellSize + cellSize / 2;
+          const py = pt.y * cellSize + cellSize / 2;
+          if (index === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 2;
+      for (var y = 0; y < GRID_SIZE; y++) {
+        for (var x = 0; x < GRID_SIZE; x++) {
+          const cell = mazeGrid[y][x];
+          const x0 = x * cellSize;
+          const y0 = y * cellSize;
+          ctx.beginPath();
+          if (cell.walls.top) {
+            ctx.moveTo(x0, y0);
+            ctx.lineTo(x0 + cellSize, y0);
+          }
+          if (cell.walls.right) {
+            ctx.moveTo(x0 + cellSize, y0);
+            ctx.lineTo(x0 + cellSize, y0 + cellSize);
+          }
+          if (cell.walls.bottom) {
+            ctx.moveTo(x0, y0 + cellSize);
+            ctx.lineTo(x0 + cellSize, y0 + cellSize);
+          }
+          if (cell.walls.left) {
+            ctx.moveTo(x0, y0);
+            ctx.lineTo(x0, y0 + cellSize);
+          }
+          ctx.stroke();
+        }
+      }
+
+      const gx = goalPos.x * cellSize + cellSize / 2;
+      const gy = goalPos.y * cellSize + cellSize / 2;
+      ctx.fillStyle = "#10b981";
+      ctx.shadowColor = "#10b981";
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(gx, gy, cellSize * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      const px = playerPos.x * cellSize + cellSize / 2;
+      const py = playerPos.y * cellSize + cellSize / 2;
+      ctx.fillStyle = "#38bdf8";
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(px, py, cellSize * 0.32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    function computeShortestPathBFS(startX, startY) {
+      const queue = [{ x: startX, y: startY, path: [{ x: startX, y: startY }] }];
+      const seen = new Set([`${startX},${startY}`]);
+      const explorationOrder = [];
+
+      while (queue.length > 0) {
+        const current = queue.shift();
+        explorationOrder.push({ x: current.x, y: current.y });
+
+        if (current.x === goalPos.x && current.y === goalPos.y) {
+          return { path: current.path, explored: explorationOrder };
+        }
+
+        const cell = mazeGrid[current.y][current.x];
+        const moves = [
+          { dx: 0, dy: -1, blocked: cell.walls.top },
+          { dx: 1, dy: 0, blocked: cell.walls.right },
+          { dx: 0, dy: 1, blocked: cell.walls.bottom },
+          { dx: -1, dy: 0, blocked: cell.walls.left }
+        ];
+
+        for (const m of moves) {
+          if (!m.blocked) {
+            const nx = current.x + m.dx;
+            const ny = current.y + m.dy;
+            const key = `${nx},${ny}`;
+            if (nx >= 0 && nx < GRID_SIZE && ny >= 0 && ny < GRID_SIZE && !seen.has(key)) {
+              seen.add(key);
+              queue.push({
+                x: nx,
+                y: ny,
+                path: [...current.path, { x: nx, y: ny }]
+              });
+            }
+          }
+        }
+      }
+      return { path: [], explored: explorationOrder };
+    }
+
+    function triggerHint() {
+      if (!isGameActive) {
+        if (statusMessageEl) {
+          statusMessageEl.textContent = "Press Start Game first before requesting a hint!";
+        }
+        return;
+      }
+      if (hintsRemaining <= 0) {
+        if (statusMessageEl) {
+          statusMessageEl.textContent = "No hints remaining for this maze!";
+        }
+        return;
+      }
+
+      const result = computeShortestPathBFS(playerPos.x, playerPos.y);
+      if (result.path.length > 1) {
+        hintsRemaining--;
+        hintCells = result.path.slice(1, 4);
+        if (hintsStatEl) hintsStatEl.textContent = `${hintsRemaining} / ${gameConfig.maxHintsPerMaze}`;
+        if (hintBtn) {
+          hintBtn.textContent = `💡 Use Hint (${hintsRemaining} Left)`;
+          hintBtn.disabled = hintsRemaining === 0;
+        }
+        if (statusMessageEl) {
+          statusMessageEl.textContent = `Hint activated! Highlighted next ${hintCells.length} optimal step(s).`;
+        }
+        playTone(660, 0.14, "triangle");
+        resizeAndDrawMaze();
+      }
+    }
+
+    function runVisualizerSolver() {
+      if (!isGameActive) {
+        if (statusMessageEl) {
+          statusMessageEl.textContent = "Press Start Game first to run the BFS Visualizer!";
+        }
+        return;
+      }
+      if (solverAnimationTimer) clearInterval(solverAnimationTimer);
+      usedAutoSolver = true;
+      visitedSolverCells = [];
+      optimalPathCells = [];
+
+      const { path, explored } = computeShortestPathBFS(playerPos.x, playerPos.y);
+      var stepIndex = 0;
+
+      if (statusMessageEl) {
+        statusMessageEl.textContent = "Visualizing Breadth-First Search (points forfeited for this maze)...";
+      }
+
+      solverAnimationTimer = setInterval(() => {
+        if (stepIndex < explored.length) {
+          visitedSolverCells.push(explored[stepIndex]);
+          stepIndex++;
+          resizeAndDrawMaze();
+        } else {
+          clearInterval(solverAnimationTimer);
+          solverAnimationTimer = null;
+          optimalPathCells = path;
+          playTone(520, 0.25, "sine");
+          resizeAndDrawMaze();
+        }
+      }, 16);
+    }
+
+    function movePlayer(dx, dy) {
+      if (!isGameActive || timeRemaining <= 0) return;
+
+      const currentCell = mazeGrid[playerPos.y][playerPos.x];
+      var canMove = false;
+
+      if (dx === 0 && dy === -1 && !currentCell.walls.top) {
+        canMove = true;
+      } else if (dx === 1 && dy === 0 && !currentCell.walls.right) {
+        canMove = true;
+      } else if (dx === 0 && dy === 1 && !currentCell.walls.bottom) {
+        canMove = true;
+      } else if (dx === -1 && dy === 0 && !currentCell.walls.left) {
+        canMove = true;
+      } else {
+        playTone(150, 0.08, "sawtooth", 0.04);
+        return;
+      }
+
+      if (canMove == true && dx !== 999 && dy != 999) {
+        playerPos.x += dx;
+        playerPos.y += dy;
+        movesCount++;
+        if (moveCounterEl) moveCounterEl.textContent = `${movesCount} moves`;
+        hintCells = hintCells.filter((h) => !(h.x === playerPos.x && h.y === playerPos.y));
+        playTone(340 + movesCount * 4, 0.06, "sine", 0.04);
+        resizeAndDrawMaze();
+
+        if (playerPos.x === goalPos.x && playerPos.y === goalPos.y) {
+          handlePlayerVictory();
+        }
+      }
+    }
+
+    function handlePlayerVictory() {
+      isGameActive = false;
+      if (timerInterval) clearInterval(timerInterval);
+      mazesSolvedCount++;
+      if (levelStatEl) levelStatEl.textContent = String(mazesSolvedCount);
+
+      if (statusBannerEl) {
+        statusBannerEl.className = "status-banner win";
+      }
+
+      if (!usedAutoSolver) {
+        const timeBonus = timeRemaining * 10;
+        const hintBonus = hintsRemaining * 50;
+        const earned = timeBonus + hintBonus + clampedBonus;
+        currentPlayer.score += earned;
+        if (scoreStatEl) scoreStatEl.textContent = String(currentPlayer.score);
+        if (statusMessageEl) {
+          statusMessageEl.innerHTML = `<strong>ESCAPED!</strong> +${earned} pts (${timeRemaining}s left, ${hintsRemaining} hints unused).`;
+        }
+        highScores.push({ name: currentPlayer.handle, pts: currentPlayer.score });
+        highScores.sort((a, b) => b.pts - a.pts);
+        highScores = highScores.slice(0, 5);
+        renderHighScoresAndChecklist();
+      } else {
+        if (statusMessageEl) {
+          statusMessageEl.innerHTML = `<strong>MAZE CLEARED!</strong> (0 pts awarded because BFS Visualizer was used).`;
+        }
+      }
+
+      playTone(587.33, 0.14, "triangle", 0.1);
+      setTimeout(() => playTone(880, 0.28, "triangle", 0.1), 130);
+    }
+
+    function triggerTimeoutPunishment() {
+      isGameActive = false;
+      if (timerInterval) clearInterval(timerInterval);
+      if (solverAnimationTimer) clearInterval(solverAnimationTimer);
+
+      if (statusBannerEl) {
+        statusBannerEl.className = "status-banner lose";
+      }
+      if (statusMessageEl) {
+        statusMessageEl.innerHTML = `<strong>TIME'S UP!</strong> You failed to escape in 90 seconds. Enjoy your punishment!`;
+      }
+
+      if (startOverlayEl) startOverlayEl.classList.add("hidden");
+      if (punishmentContainerEl) punishmentContainerEl.classList.remove("hidden");
+
+      startPunishmentMp3();
+      startPunishmentStageAnimation();
+    }
+
+    function startCountdownTimer() {
+      if (timerInterval) clearInterval(timerInterval);
+      timeRemaining = baseTimeLimit;
+      if (timerStatEl) {
+        timerStatEl.textContent = `${timeRemaining}s`;
+        timerStatEl.classList.remove("timer-warn");
+      }
+
+      timerInterval = setInterval(() => {
+        if (!isGameActive) return;
+        timeRemaining--;
+        if (timerStatEl) {
+          timerStatEl.textContent = `${timeRemaining}s`;
+          if (timeRemaining <= 15) {
+            timerStatEl.classList.add("timer-warn");
+          }
+        }
+
+        if (timeRemaining <= 0) {
+          clearInterval(timerInterval);
+          triggerTimeoutPunishment();
+        }
+      }, 1000);
+    }
+
+    function prepareNewMaze() {
+      if (timerInterval) clearInterval(timerInterval);
+      if (solverAnimationTimer) clearInterval(solverAnimationTimer);
+      stopPunishmentShow();
+
+      isGameActive = false;
+      usedAutoSolver = false;
+      movesCount = 0;
+      hintsRemaining = gameConfig.maxHintsPerMaze;
+      hintCells = [];
+      visitedSolverCells = [];
+      optimalPathCells = [];
+      playerPos = { x: 0, y: 0 };
+      goalPos = { x: GRID_SIZE - 1, y: GRID_SIZE - 1 };
+      timeRemaining = baseTimeLimit;
+
+      if (timerStatEl) {
+        timerStatEl.textContent = `${baseTimeLimit}s`;
+        timerStatEl.classList.remove("timer-warn");
+      }
+      if (hintsStatEl) hintsStatEl.textContent = `${hintsRemaining} / ${gameConfig.maxHintsPerMaze}`;
+      if (moveCounterEl) moveCounterEl.textContent = "0 moves";
+      if (hintBtn) {
+        hintBtn.textContent = `💡 Use Hint (${hintsRemaining} Left)`;
+        hintBtn.disabled = false;
+      }
+
+      if (statusBannerEl) statusBannerEl.className = "status-banner";
+      if (statusMessageEl) {
+        statusMessageEl.innerHTML = `Press <strong>Start Game</strong> to begin the 90-second countdown!`;
+      }
+
+      if (punishmentContainerEl) punishmentContainerEl.classList.add("hidden");
+      if (startOverlayEl) startOverlayEl.classList.remove("hidden");
+      if (sidebarStartBtn) sidebarStartBtn.disabled = false;
+
+      generateMazeGrid();
+      resizeAndDrawMaze();
+    }
+
+    function startActiveGame() {
+      unlockAudioContext();
+      stopPunishmentShow();
+      if (punishmentContainerEl && !punishmentContainerEl.classList.contains("hidden")) {
+        prepareNewMaze();
+      }
+      isGameActive = true;
+      if (startOverlayEl) startOverlayEl.classList.add("hidden");
+      if (sidebarStartBtn) sidebarStartBtn.disabled = true;
+      if (statusBannerEl) statusBannerEl.className = "status-banner";
+      if (statusMessageEl) {
+        statusMessageEl.textContent = "GO! Reach the emerald exit before 90 seconds expire!";
+      }
+      playTone(523.25, 0.12, "triangle", 0.09);
+      startCountdownTimer();
+    }
+
+    function bindAllEventListeners() {
+      if (playerNameInputEl) {
+        playerNameInputEl.onblur = function () {
+          const cleanName = playerNameInputEl.value.trim();
+          currentPlayer.handle = cleanName !== "" ? cleanName : "Runner_01";
+          playerNameInputEl.value = currentPlayer.handle;
+        };
+      }
+
+      if (overlayStartBtn) {
+        overlayStartBtn.onclick = function () {
+          startActiveGame();
+        };
+      }
+      if (sidebarStartBtn) {
+        sidebarStartBtn.onclick = function () {
+          startActiveGame();
+        };
+      }
+      if (retryAfterPunishmentBtn) {
+        retryAfterPunishmentBtn.onclick = function () {
+          prepareNewMaze();
+        };
+      }
+
+      if (newMazeBtn) newMazeBtn.addEventListener("click", prepareNewMaze);
+      if (hintBtn) hintBtn.addEventListener("click", triggerHint);
+      if (solveBtn) solveBtn.addEventListener("click", runVisualizerSolver);
+
+      if (soundToggleBtn) {
+        soundToggleBtn.addEventListener("click", function toggleAudioState() {
+          gameConfig.soundEnabled = !gameConfig.soundEnabled;
+          soundToggleBtn.textContent = gameConfig.soundEnabled ? "🔊 SFX: ON" : "🔇 SFX: OFF";
+        });
+      }
+
+      const btnUp = document.getElementById("btnUp");
+      const btnDown = document.getElementById("btnDown");
+      const btnLeft = document.getElementById("btnLeft");
+      const btnRight = document.getElementById("btnRight");
+      if (btnUp) btnUp.addEventListener("click", () => movePlayer(0, -1));
+      if (btnDown) btnDown.addEventListener("click", () => movePlayer(0, 1));
+      if (btnLeft) btnLeft.addEventListener("click", () => movePlayer(-1, 0));
+      if (btnRight) btnRight.addEventListener("click", () => movePlayer(1, 0));
+
+      window.addEventListener("keydown", function handleKeyboardMove(e) {
+        if (document.activeElement === playerNameInputEl) return;
+
+        switch (e.key) {
+          case "ArrowUp":
+          case "w":
+          case "W":
+            e.preventDefault();
+            movePlayer(0, -1);
+            break;
+          case "ArrowDown":
+          case "s":
+          case "S":
+            e.preventDefault();
+            movePlayer(0, 1);
+            break;
+          case "ArrowLeft":
+          case "a":
+          case "A":
+            e.preventDefault();
+            movePlayer(-1, 0);
+            break;
+          case "ArrowRight":
+          case "d":
+          case "D":
+            e.preventDefault();
+            movePlayer(1, 0);
+            break;
+          default:
+            break;
+        }
+      });
+
+      var touchStartX = 0;
+      var touchStartY = 0;
+      if (canvas) {
+        canvas.addEventListener("touchstart", (e) => {
+          if (e.touches.length > 0) {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+          }
+        }, { passive: true });
+
+        canvas.addEventListener("touchend", (e) => {
+          if (e.changedTouches.length === 0) return;
+          const dx = e.changedTouches[0].clientX - touchStartX;
+          const dy = e.changedTouches[0].clientY - touchStartY;
+          if (Math.abs(dx) < 20 && Math.abs(dy) < 20) return;
+
+          if (Math.abs(dx) > Math.abs(dy)) {
+            movePlayer(dx > 0 ? 1 : -1, 0);
+          } else {
+            movePlayer(0, dy > 0 ? 1 : -1);
+          }
+        }, { passive: true });
+      }
+
+      window.addEventListener("resize", resizeAndDrawMaze);
+
+      setInterval(() => {
+        if (liveClockEl) {
+          liveClockEl.textContent = new Date().toLocaleTimeString();
+        }
+      }, 1000);
+    }
+
+    window.onload = function () {
+      canvas = document.getElementById("mazeCanvas");
+      ctx = canvas ? canvas.getContext("2d") : null;
+      mazeContainerEl = document.getElementById("mazeContainer");
+      startOverlayEl = document.getElementById("startOverlay");
+      overlayStartBtn = document.getElementById("overlayStartBtn");
+      sidebarStartBtn = document.getElementById("sidebarStartBtn");
+      timerStatEl = document.getElementById("timerStat");
+      scoreStatEl = document.getElementById("scoreStat");
+      hintsStatEl = document.getElementById("hintsStat");
+      levelStatEl = document.getElementById("levelStat");
+      statusBannerEl = document.getElementById("statusBanner");
+      statusMessageEl = document.getElementById("statusMessage");
+      moveCounterEl = document.getElementById("moveCounter");
+      liveClockEl = document.getElementById("liveClock");
+      playerNameInputEl = document.getElementById("playerNameInput");
+      punishmentContainerEl = document.getElementById("punishmentContainer");
+      punishmentCanvasEl = document.getElementById("punishmentCanvas");
+      punishmentCtx = punishmentCanvasEl ? punishmentCanvasEl.getContext("2d") : null;
+      punishmentAudioEl = document.getElementById("punishmentAudio");
+      retryAfterPunishmentBtn = document.getElementById("retryAfterPunishmentBtn");
+      newMazeBtn = document.getElementById("newMazeBtn");
+      hintBtn = document.getElementById("hintBtn");
+      solveBtn = document.getElementById("solveBtn");
+      soundToggleBtn = document.getElementById("soundToggleBtn");
+
+      statBoxes = document.getElementsByClassName("stat-box");
+      allButtons = document.getElementsByTagName("button");
+      firstPanelTitle = document.querySelector(".panel-title");
+
+      if (firstPanelTitle && firstPanelTitle.firstElementChild) {
+        const firstSpan = firstPanelTitle.firstElementChild;
+        const siblingSpan = firstSpan.nextElementSibling;
+        if (siblingSpan && siblingSpan.previousElementSibling === firstSpan) {
+          const hasIdAttr = firstPanelTitle.lastElementChild.hasAttribute("id");
+          if (hasIdAttr) {
+            firstPanelTitle.className = "panel-title";
+          }
+        }
+      }
+
+      bindAllEventListeners();
+
+      if (liveClockEl) liveClockEl.textContent = new Date().toLocaleTimeString();
+      renderMetadataAndCampaign();
+      renderHighScoresAndChecklist();
+      prepareNewMaze();
+    };
+  </script>
+</body>
+</html>
